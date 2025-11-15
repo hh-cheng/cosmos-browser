@@ -1,65 +1,109 @@
-import Image from "next/image";
+// app/page.tsx
+type StatusResponse = {
+  result?: {
+    sync_info?: {
+      latest_block_height?: string
+      latest_block_hash?: string
+    }
+  }
+}
 
-export default function Home() {
+type BlockResponse = {
+  result?: {
+    block_id?: {
+      hash?: string
+    }
+    block?: {
+      header?: {
+        height?: string
+        time?: string
+        chain_id?: string
+      }
+    }
+  }
+}
+
+async function fetchStatus(): Promise<StatusResponse | null> {
+  try {
+    const res = await fetch('http://localhost:26657/status', {
+      cache: 'no-store',
+    })
+    if (!res.ok) return null
+    return res.json()
+  } catch {
+    return null
+  }
+}
+
+async function fetchLatestBlock(): Promise<BlockResponse | null> {
+  try {
+    const res = await fetch('http://localhost:26657/block', {
+      cache: 'no-store',
+    })
+    if (!res.ok) return null
+    return res.json()
+  } catch {
+    return null
+  }
+}
+
+export default async function Home() {
+  const [status, block] = await Promise.all([fetchStatus(), fetchLatestBlock()])
+
+  const height =
+    status?.result?.sync_info?.latest_block_height ??
+    block?.result?.block?.header?.height ??
+    'unknown'
+
+  const header = block?.result?.block?.header
+  const blockId = block?.result?.block_id
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main
+      style={{
+        padding: '2rem',
+        fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont',
+      }}
+    >
+      <h1 style={{ fontSize: '2rem', fontWeight: 600, marginBottom: '1rem' }}>
+        Cosmos Local Chain Explorer
+      </h1>
+
+      <section style={{ marginBottom: '1.5rem' }}>
+        <h2 style={{ fontSize: '1.25rem', fontWeight: 500 }}>Latest Block</h2>
+        <div style={{ marginTop: '0.5rem' }}>
+          <div>Height: {height}</div>
+          <div>Chain ID: {header?.chain_id ?? 'unknown'}</div>
+          <div>Time: {header?.time ?? 'unknown'}</div>
+          <div>Block Hash: {blockId?.hash ?? 'unknown'}</div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+      </section>
+
+      <section>
+        <h2
+          style={{
+            fontSize: '1.25rem',
+            fontWeight: 500,
+            marginBottom: '0.5rem',
+          }}
+        >
+          Raw Block JSON
+        </h2>
+        <pre
+          style={{
+            background: '#111827',
+            color: '#e5e7eb',
+            padding: '1rem',
+            borderRadius: '0.5rem',
+            fontSize: '0.875rem',
+            overflowX: 'auto',
+          }}
+        >
+          {block
+            ? JSON.stringify(block, null, 2)
+            : 'Unable to fetch block from http://localhost:26657'}
+        </pre>
+      </section>
+    </main>
+  )
 }
