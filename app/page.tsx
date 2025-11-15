@@ -1,109 +1,39 @@
-// app/page.tsx
-type StatusResponse = {
-  result?: {
-    sync_info?: {
-      latest_block_height?: string
-      latest_block_hash?: string
-    }
-  }
-}
+import dynamic from 'next/dynamic'
 
-type BlockResponse = {
-  result?: {
-    block_id?: {
-      hash?: string
-    }
-    block?: {
-      header?: {
-        height?: string
-        time?: string
-        chain_id?: string
-      }
-    }
-  }
-}
+const BlockInfo = dynamic(() =>
+  import('@/components/block-info').then((mod) => ({
+    default: mod.BlockInfo,
+  })),
+)
 
-async function fetchStatus(): Promise<StatusResponse | null> {
-  try {
-    const res = await fetch('http://localhost:26657/status', {
-      cache: 'no-store',
-    })
-    if (!res.ok) return null
-    return res.json()
-  } catch {
-    return null
-  }
-}
+const BlocksList = dynamic(() =>
+  import('@/components/blocks-list').then((mod) => ({
+    default: mod.BlocksList,
+  })),
+)
 
-async function fetchLatestBlock(): Promise<BlockResponse | null> {
-  try {
-    const res = await fetch('http://localhost:26657/block', {
-      cache: 'no-store',
-    })
-    if (!res.ok) return null
-    return res.json()
-  } catch {
-    return null
-  }
-}
-
-export default async function Home() {
-  const [status, block] = await Promise.all([fetchStatus(), fetchLatestBlock()])
-
-  const height =
-    status?.result?.sync_info?.latest_block_height ??
-    block?.result?.block?.header?.height ??
-    'unknown'
-
-  const header = block?.result?.block?.header
-  const blockId = block?.result?.block_id
-
+export default function Home() {
   return (
-    <main
-      style={{
-        padding: '2rem',
-        fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont',
-      }}
-    >
-      <h1 style={{ fontSize: '2rem', fontWeight: 600, marginBottom: '1rem' }}>
-        Cosmos Local Chain Explorer
-      </h1>
-
-      <section style={{ marginBottom: '1.5rem' }}>
-        <h2 style={{ fontSize: '1.25rem', fontWeight: 500 }}>Latest Block</h2>
-        <div style={{ marginTop: '0.5rem' }}>
-          <div>Height: {height}</div>
-          <div>Chain ID: {header?.chain_id ?? 'unknown'}</div>
-          <div>Time: {header?.time ?? 'unknown'}</div>
-          <div>Block Hash: {blockId?.hash ?? 'unknown'}</div>
+    <main className="min-h-screen bg-background p-4 md:p-8">
+      <div className="mx-auto max-w-6xl space-y-6">
+        <div className="space-y-2">
+          <h1 className="text-4xl font-bold tracking-tight">
+            Cosmos Local Chain Explorer
+          </h1>
+          <p className="text-muted-foreground">
+            Explore your local Cosmos blockchain network
+          </p>
         </div>
-      </section>
 
-      <section>
-        <h2
-          style={{
-            fontSize: '1.25rem',
-            fontWeight: 500,
-            marginBottom: '0.5rem',
-          }}
-        >
-          Raw Block JSON
-        </h2>
-        <pre
-          style={{
-            background: '#111827',
-            color: '#e5e7eb',
-            padding: '1rem',
-            borderRadius: '0.5rem',
-            fontSize: '0.875rem',
-            overflowX: 'auto',
-          }}
-        >
-          {block
-            ? JSON.stringify(block, null, 2)
-            : 'Unable to fetch block from http://localhost:26657'}
-        </pre>
-      </section>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="space-y-6">
+            <BlockInfo />
+          </div>
+          <div className="space-y-6">
+            <BlocksList />
+          </div>
+        </div>
+      </div>
     </main>
   )
 }
