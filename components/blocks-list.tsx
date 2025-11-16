@@ -1,7 +1,8 @@
 'use client'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { formatDistanceToNow } from 'date-fns'
 import { Blocks, Hash, FileText } from 'lucide-react'
+import { useEffect, useState, useTransition } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import {
@@ -28,23 +29,7 @@ type BlockListItem = {
 function formatTimeAgo(time: string): string {
   try {
     const blockTime = new Date(time)
-    const now = new Date()
-    const diffMs = now.getTime() - blockTime.getTime()
-    const diffSecs = Math.floor(diffMs / 1000)
-    const diffMins = Math.floor(diffSecs / 60)
-
-    if (diffSecs < 60) {
-      return `${diffSecs} secs ago`
-    }
-    if (diffMins < 60) {
-      return `${diffMins} min${diffMins > 1 ? 's' : ''} ago`
-    }
-    const diffHours = Math.floor(diffMins / 60)
-    if (diffHours < 24) {
-      return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`
-    }
-    const diffDays = Math.floor(diffHours / 24)
-    return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`
+    return formatDistanceToNow(blockTime, { addSuffix: true })
   } catch {
     return 'unknown'
   }
@@ -56,51 +41,51 @@ function truncateHash(hash: string, length = 8): string {
 }
 
 export function BlocksList() {
+  const [isLoading, startTransition] = useTransition()
   const [blocks, setBlocks] = useState<BlockListItem[]>([])
-  const [isLoading, setIsLoading] = useState(true)
   const [latestHeight, setLatestHeight] = useState<string | null>(null)
 
-  const fetchBlocks = async () => {
-    try {
-      const height = await fetchBlockHeight()
-      if (!height) return
+  const fetchBlocks = () => {
+    startTransition(async () => {
+      try {
+        const height = await fetchBlockHeight()
+        if (!height) return
 
-      setLatestHeight(height)
-      const heightNum = parseInt(height, 10)
-      const blockPromises: Promise<BlockResponse | null>[] = []
+        setLatestHeight(height)
+        const heightNum = parseInt(height, 10)
+        const blockPromises: Promise<BlockResponse | null>[] = []
 
-      // Fetch the latest 10 blocks
-      for (let i = 0; i < 10 && heightNum - i >= 0; i++) {
-        blockPromises.push(fetchBlock(String(heightNum - i)))
-      }
-
-      const blockResults = await Promise.all(blockPromises)
-      const blockList: BlockListItem[] = []
-
-      for (const block of blockResults) {
-        if (!block?.result?.block) continue
-
-        const header = block.result.block.header
-        const blockId = block.result.block_id
-        const txs = block.result.block.data?.txs || []
-
-        if (header?.height && blockId?.hash) {
-          blockList.push({
-            height: header.height,
-            hash: blockId.hash,
-            time: header.time || '',
-            txCount: txs.length,
-            proposer: header.proposer_address,
-          })
+        // Fetch the latest 10 blocks
+        for (let i = 0; i < 10 && heightNum - i >= 0; i++) {
+          blockPromises.push(fetchBlock(String(heightNum - i)))
         }
-      }
 
-      setBlocks(blockList)
-    } catch (error) {
-      console.error('Error fetching blocks:', error)
-    } finally {
-      setIsLoading(false)
-    }
+        const blockResults = await Promise.all(blockPromises)
+        const blockList: BlockListItem[] = []
+
+        for (const block of blockResults) {
+          if (!block?.result?.block) continue
+
+          const header = block.result.block.header
+          const blockId = block.result.block_id
+          const txs = block.result.block.data?.txs || []
+
+          if (header?.height && blockId?.hash) {
+            blockList.push({
+              height: header.height,
+              hash: blockId.hash,
+              time: header.time || '',
+              txCount: txs.length,
+              proposer: header.proposer_address,
+            })
+          }
+        }
+
+        setBlocks(blockList)
+      } catch (error) {
+        console.error('Error fetching blocks:', error)
+      }
+    })
   }
 
   useEffect(() => {
